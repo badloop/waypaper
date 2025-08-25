@@ -137,18 +137,14 @@ class App(Gtk.Window):
         self.scrolled_window = Gtk.ScrolledWindow()
         self.scrolled_window.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
 
-        # Create a box to center the grid:
-        self.center_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
-        self.center_box.set_valign(Gtk.Align.CENTER)
-        self.center_box.set_halign(Gtk.Align.CENTER)
         self.main_box.add(self.scrolled_window)
 
-        # Create a grid layout for images:
-        self.grid = Gtk.Grid()
-        self.grid.set_row_spacing(0)
-        self.grid.set_column_spacing(0)
-        self.center_box.add(self.grid)
-        self.scrolled_window.add(self.center_box)
+        # Create a flowbox to hold the images:
+        self.flowbox = Gtk.FlowBox()
+        self.flowbox.set_valign(Gtk.Align.START)
+        self.flowbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        self.flowbox.set_max_children_per_line(0)
+        self.scrolled_window.add(self.flowbox)
 
         # BACKEND MENU
 
@@ -329,7 +325,7 @@ class App(Gtk.Window):
         monitor_names = ["All"]
         if self.cf.backend in ["feh", "wallutils", "none"]:
             return
-        monitor_names.extend([m.name for m in get_monitors()])
+        monitor_names.extend(get_monitors())
 
         # Create a monitor option dropdown menu:
         self.monitor_option_combo = Gtk.ComboBoxText()
@@ -486,47 +482,28 @@ class App(Gtk.Window):
 
         return thumbnails, image_names, image_paths
 
-
     def load_image_grid(self) -> None:
-        """Reload the grid of images"""
-
         thumbnails, image_names, image_paths = self.get_filtered_images()
 
-        # Clear existing images:
-        for child in self.grid.get_children():
-            self.grid.remove(child)
+        for child in self.flowbox.get_children():
+            self.flowbox.remove(child)
 
-        current_y = 0
-        current_row_heights = [0] * self.cf.number_of_columns
-        for index, [thumbnail, name, path] in enumerate(zip(thumbnails, image_names, image_paths)):
-
-            row = index // self.cf.number_of_columns
-            column = index % self.cf.number_of_columns
-
-            # Calculate current y coordinate in the scroll window:
-            aspect_ratio = thumbnail.get_width() / thumbnail.get_height()
-            current_row_heights[column] = int(240 / aspect_ratio)
-            if column == 0:
-                current_y += max(current_row_heights) + 10
-                current_row_heights = [0]*self.cf.number_of_columns
-
-            # Create a button with an image and add tooltip:
+        for index, (thumbnail, name, path) in enumerate(zip(thumbnails, image_names, image_paths)):
             image = Gtk.Image.new_from_pixbuf(thumbnail)
             image.set_tooltip_text(name)
+
             button = Gtk.Button()
             if index == self.selected_index:
                 button.set_relief(Gtk.ReliefStyle.NORMAL)
                 button.get_style_context().add_class("highlighted-button")
-                self.highlighted_image_y = current_y
             else:
                 button.set_relief(Gtk.ReliefStyle.NONE)
+
             button.add(image)
-
-            # Add button to the grid and connect clicked event:
-            self.grid.attach(button, column, row, 1, 1)
             button.connect("clicked", self.on_image_clicked, path)
+            self.flowbox.add(button)
 
-        self.grid.show_all()
+        self.flowbox.show_all()
         self.toggle_zen_mode()
 
 
